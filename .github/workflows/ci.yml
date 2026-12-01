@@ -1,0 +1,48 @@
+name: Mobile CI
+
+on:
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Analyze & Test Flutter App
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Run Flutter analyzer
+        run: flutter analyze
+
+      - name: Run Flutter unit & widget tests
+        run: flutter test --reporter expanded
+
+      - name: Publish test summary
+        if: always()
+        run: |
+          {
+            echo "### Mobile CI Summary"
+            echo "- **Analyzer**: \`flutter analyze\`"
+            echo "- **Tests**: \`flutter test --reporter expanded\`"
+            echo "- **Trigger**: \`${{ github.event_name }}\` (\`${{ github.ref_name }}\`)"
+          } >> "$GITHUB_STEP_SUMMARY"
