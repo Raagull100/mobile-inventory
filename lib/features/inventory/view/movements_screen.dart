@@ -114,30 +114,33 @@ class _MovementFilters extends StatelessWidget {
                 ),
                 SizedBox(
                   width: 210,
-                  child: DropdownButtonFormField<MovementType?>(
-                    key: const Key('movement-type-filter'),
-                    isExpanded: true,
-                    initialValue: state.movementType,
-                    decoration: const InputDecoration(
-                      labelText: 'Movement type',
-                      border: OutlineInputBorder(),
-                      isDense: true,
-                    ),
-                    items: [
-                      const DropdownMenuItem<MovementType?>(
-                        value: null,
-                        child: Text('All types'),
+                  child: KeyedSubtree(
+                    key: ValueKey(state.movementType),
+                    child: DropdownButtonFormField<MovementType?>(
+                      key: const Key('movement-type-filter'),
+                      isExpanded: true,
+                      initialValue: state.movementType,
+                      decoration: const InputDecoration(
+                        labelText: 'Movement type',
+                        border: OutlineInputBorder(),
+                        isDense: true,
                       ),
-                      ...MovementType.values.map(
-                        (type) => DropdownMenuItem<MovementType?>(
-                          value: type,
-                          child: Text(type.label),
+                      items: [
+                        const DropdownMenuItem<MovementType?>(
+                          value: null,
+                          child: Text('All types'),
                         ),
-                      ),
-                    ],
-                    onChanged: context
-                        .read<MovementsViewModel>()
-                        .setMovementTypeFilter,
+                        ...MovementType.values.map(
+                          (type) => DropdownMenuItem<MovementType?>(
+                            value: type,
+                            child: Text(type.label),
+                          ),
+                        ),
+                      ],
+                      onChanged: context
+                          .read<MovementsViewModel>()
+                          .setMovementTypeFilter,
+                    ),
                   ),
                 ),
                 if (state.canFilterMine)

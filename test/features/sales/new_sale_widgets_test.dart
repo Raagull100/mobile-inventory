@@ -72,7 +72,11 @@ void main() {
           });
           return http.Response(
             jsonEncode({
-              'sale': {'saleNumber': 'SALE-WIDGET', 'totalAmount': '24.70'},
+              'sale': {
+                'id': 'sale-widget-id',
+                'saleNumber': 'SALE-WIDGET',
+                'totalAmount': '24.70',
+              },
               'items': [],
             }),
             201,
@@ -111,7 +115,7 @@ void main() {
       ChangeNotifierProvider(
         create: (_) => NewSaleViewModel(repository: repository),
         child: MaterialApp(
-          home: NewSaleScreen(onSaleCreated: () async => saleCreatedCount++),
+          home: NewSaleScreen(onSaleCreated: (_) async => saleCreatedCount++),
         ),
       ),
     );

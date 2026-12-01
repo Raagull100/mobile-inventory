@@ -41,3 +41,46 @@ Map<String, Object?> saleProductJson({
   'createdAt': '2026-01-01T00:00:00.000Z',
   'updatedAt': '2026-01-01T00:00:00.000Z',
 };
+
+Map<String, Object?> saleListItemJson({
+  String id = 'sale-1',
+  String status = 'COMPLETED',
+  String totalAmount = '24.70',
+}) => {
+  'id': id,
+  'saleNumber': 'SALE-${id.toUpperCase()}',
+  'status': status,
+  'totalAmount': totalAmount,
+  'createdById': 'user-1',
+  'createdByName': 'Test Staff',
+  if (status == 'CANCELLED') ...{
+    'cancelledById': 'user-2',
+    'cancelReason': 'Customer returned item',
+    'cancelledAt': '2026-01-02T10:00:00.000Z',
+  },
+  'createdAt': '2026-01-01T10:00:00.000Z',
+  'itemCount': 1,
+};
+
+Map<String, Object?> saleDetailJson({
+  String id = 'sale-1',
+  String status = 'COMPLETED',
+  String? saleNumber,
+}) => {
+  'sale': {
+    ...saleListItemJson(id: id, status: status),
+    'saleNumber': saleNumber ?? 'SALE-${id.toUpperCase()}',
+    'updatedAt': '2026-01-01T10:00:00.000Z',
+  },
+  'items': [
+    {
+      'id': 'item-1',
+      'productId': 'p1',
+      'productName': 'Desk Lamp',
+      'productSku': 'LAMP-1',
+      'quantity': 2,
+      'unitPrice': '12.35',
+      'lineTotal': '24.70',
+    },
+  ],
+};

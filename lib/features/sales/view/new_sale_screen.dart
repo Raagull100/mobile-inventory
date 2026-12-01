@@ -14,9 +14,10 @@ import '../models/sales_models.dart';
 import '../viewmodel/new_sale_view_model.dart';
 
 class NewSaleScreen extends StatefulWidget {
-  const NewSaleScreen({super.key, this.onSaleCreated});
+  const NewSaleScreen({super.key, this.onSaleCreated, this.showAppBar = true});
 
-  final Future<void> Function()? onSaleCreated;
+  final Future<void> Function(CreatedSaleSummary sale)? onSaleCreated;
+  final bool showAppBar;
 
   @override
   State<NewSaleScreen> createState() => _NewSaleScreenState();
@@ -50,7 +51,7 @@ class _NewSaleScreenState extends State<NewSaleScreen> {
         'Sale ${result.saleNumber} completed · \$${result.totalAmount}',
       );
       final callback = widget.onSaleCreated;
-      if (callback != null) unawaited(callback());
+      if (callback != null) unawaited(callback(result));
     } else if (model.submissionError != null) {
       AppFeedback.error(context, model.submissionError!);
     }
@@ -58,7 +59,7 @@ class _NewSaleScreenState extends State<NewSaleScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('New sale')),
+    appBar: widget.showAppBar ? AppBar(title: const Text('New sale')) : null,
     body: Selector<NewSaleViewModel, _CatalogState>(
       selector: (_, model) => _CatalogState(
         products: model.products,

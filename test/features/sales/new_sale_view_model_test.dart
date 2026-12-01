@@ -35,7 +35,11 @@ class _FakeSalesRepository extends Fake implements SalesRepository {
     final pending = createRequest;
     if (pending != null) return pending.future;
     return Future.value(
-      const CreatedSaleSummary(saleNumber: 'SALE-1', totalAmount: '24.70'),
+      const CreatedSaleSummary(
+        id: 'sale-1',
+        saleNumber: 'SALE-1',
+        totalAmount: '24.70',
+      ),
     );
   }
 }
@@ -83,7 +87,11 @@ void main() {
     expect(repository.createCalls, 1);
 
     repository.createRequest!.complete(
-      const CreatedSaleSummary(saleNumber: 'SALE-2', totalAmount: '12.35'),
+      const CreatedSaleSummary(
+        id: 'sale-2',
+        saleNumber: 'SALE-2',
+        totalAmount: '12.35',
+      ),
     );
     expect((await first)?.saleNumber, 'SALE-2');
     model.dispose();

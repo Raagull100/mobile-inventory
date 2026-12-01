@@ -15,6 +15,7 @@ import 'package:mobile_inventory/features/auth/view/staff_shell.dart';
 import 'package:mobile_inventory/features/auth/viewmodel/auth_view_model.dart';
 import 'package:mobile_inventory/features/products/repository/products_repository.dart';
 import 'package:mobile_inventory/features/inventory/repository/inventory_repository.dart';
+import 'package:mobile_inventory/features/sales/repository/sales_repository.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -191,6 +192,10 @@ void main() {
               productsRepository: products,
             ),
           ),
+          ProxyProvider<ProductsRepository, SalesRepository>(
+            update: (_, products, _) =>
+                SalesRepository(apiClient: api, productsRepository: products),
+          ),
         ],
         child: MaterialApp(
           theme: AppTheme.light,
@@ -199,15 +204,14 @@ void main() {
         ),
       ),
     );
-    expect(find.text('Taylor'), findsOneWidget);
-    expect(find.byType(NavigationDestination), findsNWidgets(5));
-    expect(productRequests, isEmpty, reason: 'Home should not fetch products.');
+    expect(find.byType(NavigationDestination), findsNWidgets(4));
+    expect(
+      productRequests,
+      containsAll(['/products', '/categories']),
+      reason: 'Products should be the initial destination.',
+    );
     await tester.tap(find.byKey(const Key('nav-profile')));
     await tester.pumpAndSettle();
-    expect(
-      find.byKey(const Key('home-user-summary'), skipOffstage: false),
-      findsOneWidget,
-    );
     expect(find.byKey(const Key('profile-name')), findsOneWidget);
     expect(find.byKey(const Key('profile-email')), findsOneWidget);
     expect(find.text('STAFF'), findsOneWidget);
@@ -216,7 +220,6 @@ void main() {
     expect(theme.mode, AppThemeMode.light);
     await tester.tap(find.byKey(const Key('nav-products')));
     await tester.pumpAndSettle();
-    expect(productRequests, containsAll(['/products', '/categories']));
     await tester.tap(find.byKey(const Key('nav-inventory')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('inventory-tab-ledger')));
@@ -227,7 +230,7 @@ void main() {
     final productCallsAfterOpeningAdjustment = productRequests
         .where((path) => path == '/products')
         .length;
-    await tester.tap(find.byKey(const Key('nav-home')));
+    await tester.tap(find.byKey(const Key('nav-profile')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('nav-inventory')));
     await tester.pumpAndSettle();
@@ -236,6 +239,26 @@ void main() {
       productCallsAfterOpeningAdjustment + 1,
       reason: 'Returning to Adjust should refresh its product picker catalog.',
     );
+    await tester.tap(find.byKey(const Key('inventory-tab-ledger')));
+    await tester.pumpAndSettle();
+    final movementCallsBeforeReturn = productRequests
+        .where((path) => path == '/inventory/movements')
+        .length;
+    await tester.tap(find.byKey(const Key('nav-profile')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('nav-inventory')));
+    await tester.pumpAndSettle();
+    expect(
+      productRequests.where((path) => path == '/inventory/movements').length,
+      movementCallsBeforeReturn + 1,
+      reason: 'Returning to Ledger should refresh movement rows.',
+    );
+    await tester.tap(find.byKey(const Key('nav-sell')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('sales-tab-new')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('sales-tab-history')));
+    await tester.pumpAndSettle();
+    expect(find.text('No sales match these filters.'), findsOneWidget);
     auth.dispose();
     api.dispose();
     theme.dispose();

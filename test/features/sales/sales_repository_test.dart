@@ -71,7 +71,11 @@ void main() {
           captured = request;
           return http.Response(
             jsonEncode({
-              'sale': {'saleNumber': 'SALE-1', 'totalAmount': '24.70'},
+              'sale': {
+                'id': 'sale-1',
+                'saleNumber': 'SALE-1',
+                'totalAmount': '24.70',
+              },
               'items': [],
             }),
             201,
@@ -98,6 +102,85 @@ void main() {
       });
       expect(result.saleNumber, 'SALE-1');
       expect(result.totalAmount, '24.70');
+      expect(result.id, 'sale-1');
+    },
+  );
+
+  test(
+    'fetchSales sends server filters and omits empty optional filters',
+    () async {
+      final requests = <http.Request>[];
+      final api = ApiClient(
+        baseUri: Uri.parse('http://localhost:4000'),
+        tokenStore: MemoryTokenStore('token'),
+        client: MockClient((request) async {
+          final status = request.url.queryParameters['status'] ?? 'COMPLETED';
+          requests.add(request);
+          return http.Response(
+            jsonEncode({
+              'items': [saleListItemJson(status: status)],
+              'pagination': {
+                'page': 2,
+                'limit': 10,
+                'total': 11,
+                'totalPages': 2,
+              },
+            }),
+            200,
+          );
+        }),
+      );
+      final repository = SalesRepository(
+        apiClient: api,
+        productsRepository: ProductsRepository(apiClient: api),
+      );
+
+      final filtered = await repository.fetchSales(
+        page: 2,
+        status: SaleStatus.cancelled,
+        createdById: 'user-1',
+        deduplicate: false,
+      );
+      await repository.fetchSales(page: 1, createdById: '  ');
+
+      expect(filtered.items.single.status, SaleStatus.cancelled);
+      expect(requests.first.url.path, ApiPaths.sales);
+      expect(requests.first.url.queryParameters, {
+        'page': '2',
+        'limit': '10',
+        'status': 'CANCELLED',
+        'createdById': 'user-1',
+      });
+      expect(requests.last.url.queryParameters, {'page': '1', 'limit': '10'});
+      api.dispose();
+    },
+  );
+
+  test(
+    'fetchSaleDetail parses exact amounts and nullable product metadata',
+    () async {
+      final api = ApiClient(
+        baseUri: Uri.parse('http://localhost:4000'),
+        tokenStore: MemoryTokenStore('token'),
+        client: MockClient((request) async {
+          expect(request.url.path, ApiPaths.saleById('sale-1'));
+          return http.Response(jsonEncode(saleDetailJson()), 200);
+        }),
+      );
+      final repository = SalesRepository(
+        apiClient: api,
+        productsRepository: ProductsRepository(apiClient: api),
+      );
+
+      final detail = await repository.fetchSaleDetail(
+        'sale-1',
+        deduplicate: false,
+      );
+
+      expect(detail.sale.totalAmount, '24.70');
+      expect(detail.items.single.lineTotal, '24.70');
+      expect(detail.items.single.productName, 'Desk Lamp');
+      api.dispose();
     },
   );
 }

@@ -13,4 +13,6 @@ class ApiPaths {
 
   static String productById(String id) =>
       '$products/${Uri.encodeComponent(id)}';
+
+  static String saleById(String id) => '$sales/${Uri.encodeComponent(id)}';
 }

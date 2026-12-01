@@ -118,6 +118,16 @@ void main() {
     expect(find.text('5 → 8'), findsOneWidget);
     expect(find.byKey(const Key('movement-my-only-filter')), findsOneWidget);
 
+    await tester.tap(find.byKey(const Key('movement-type-filter')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sale').last);
+    await tester.pumpAndSettle();
+    expect(inventoryRepository.lastType, MovementType.sale);
+    await tester.tap(find.byKey(const Key('movement-clear-filters')));
+    await tester.pumpAndSettle();
+    expect(find.text('All types'), findsOneWidget);
+    expect(inventoryRepository.lastType, isNull);
+
     await tester.tap(find.byKey(const Key('movement-m1')));
     await tester.pumpAndSettle();
     expect(find.text('Product details'), findsOneWidget);
