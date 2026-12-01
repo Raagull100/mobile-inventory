@@ -10,11 +10,17 @@ import '../models/adjustment_validator.dart';
 import '../models/inventory_models.dart';
 import '../viewmodel/stock_adjustment_view_model.dart';
 import '../../products/models/product_models.dart';
+import '../../products/view/searchable_product_picker.dart';
 
 class StockAdjustmentScreen extends StatefulWidget {
-  const StockAdjustmentScreen({super.key, this.onAdjustmentSaved});
+  const StockAdjustmentScreen({
+    super.key,
+    this.onAdjustmentSaved,
+    this.showAppBar = true,
+  });
 
   final VoidCallback? onAdjustmentSaved;
+  final bool showAppBar;
 
   @override
   State<StockAdjustmentScreen> createState() => _StockAdjustmentScreenState();
@@ -35,7 +41,9 @@ class _StockAdjustmentScreenState extends State<StockAdjustmentScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Adjust stock')),
+    appBar: widget.showAppBar
+        ? AppBar(title: const Text('Adjust stock'))
+        : null,
     body: Selector<StockAdjustmentViewModel, _CatalogViewState>(
       selector: (_, model) => _CatalogViewState(
         products: model.products,
@@ -278,43 +286,19 @@ class _ProductPicker extends StatelessWidget {
           products: model.products,
           selectedId: model.selectedProductId,
           submitting: model.isSubmitting,
+          loading: model.isLoadingProducts,
         ),
-        builder: (context, state, _) => DropdownButtonFormField<String>(
-          key: const Key('adjustment-product'),
-          isExpanded: true,
-          menuMaxHeight: 320,
-          initialValue: state.products.any((p) => p.id == state.selectedId)
-              ? state.selectedId
-              : null,
-          decoration: const InputDecoration(
-            labelText: 'Product',
-            border: OutlineInputBorder(),
-          ),
-          selectedItemBuilder: (context) => state.products
-              .map(
-                (product) => Text(
-                  '${product.name} · ${product.sku}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              )
-              .toList(growable: false),
-          items: state.products
-              .map(
-                (product) => DropdownMenuItem(
-                  value: product.id,
-                  child: Text(
-                    '${product.name} · ${product.sku}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              )
-              .toList(growable: false),
-          onChanged: state.submitting
-              ? null
-              : context.read<StockAdjustmentViewModel>().selectProduct,
-          validator: (value) => AdjustmentValidator.productId(value),
+        builder: (context, state, _) => SearchableProductPicker(
+          key: const Key('adjustment-product-field'),
+          products: state.products,
+          selectedProduct: state.selectedProduct,
+          label: 'Product',
+          testId: 'adjustment-product',
+          enabled: !state.submitting && !state.loading,
+          validator: (product) => AdjustmentValidator.productId(product?.id),
+          onChanged: (product) => context
+              .read<StockAdjustmentViewModel>()
+              .selectProduct(product?.id),
         ),
       );
 }
@@ -324,21 +308,31 @@ class _ProductPickerState {
     required this.products,
     required this.selectedId,
     required this.submitting,
+    required this.loading,
   });
   final List<ProductDto> products;
   final String? selectedId;
   final bool submitting;
+  final bool loading;
+
+  ProductDto? get selectedProduct {
+    for (final product in products) {
+      if (product.id == selectedId) return product;
+    }
+    return null;
+  }
 
   @override
   bool operator ==(Object other) =>
       other is _ProductPickerState &&
       identical(products, other.products) &&
       selectedId == other.selectedId &&
-      submitting == other.submitting;
+      submitting == other.submitting &&
+      loading == other.loading;
 
   @override
   int get hashCode =>
-      Object.hash(identityHashCode(products), selectedId, submitting);
+      Object.hash(identityHashCode(products), selectedId, submitting, loading);
 }
 
 class _StockSummary extends StatelessWidget {

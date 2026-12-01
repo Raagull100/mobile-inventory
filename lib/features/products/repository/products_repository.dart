@@ -2,6 +2,9 @@ import '../../../core/network/api_client.dart';
 import '../../../core/network/api_paths.dart';
 import '../models/product_models.dart';
 
+const productCatalogPageSize = 100;
+const maxConcurrentProductCatalogRequests = 4;
+
 class ProductsRepository {
   const ProductsRepository({required this.apiClient});
   final ApiClient apiClient;
@@ -42,6 +45,53 @@ class ProductsRepository {
       deduplicate: deduplicate,
     );
     return PaginatedProductsResponse.fromJson(response);
+  }
+
+  /// Loads every page for picker/catalog use, optionally restricting the
+  /// result to active products. All product pickers share this pagination
+  /// path so none silently stops at the first API page.
+  Future<List<ProductDto>> fetchCatalog({
+    bool? isActive,
+    bool deduplicate = true,
+  }) async {
+    final firstPage = await fetchProducts(
+      page: 1,
+      limit: productCatalogPageSize,
+      isActive: isActive,
+      deduplicate: deduplicate,
+    );
+    final products = <String, ProductDto>{
+      for (final product in firstPage.items) product.id: product,
+    };
+    final totalPages = firstPage.pagination.totalPages < 1
+        ? 1
+        : firstPage.pagination.totalPages;
+
+    for (
+      var start = 2;
+      start <= totalPages;
+      start += maxConcurrentProductCatalogRequests
+    ) {
+      final end = (start + maxConcurrentProductCatalogRequests - 1).clamp(
+        start,
+        totalPages,
+      );
+      final pages = await Future.wait([
+        for (var page = start; page <= end; page++)
+          fetchProducts(
+            page: page,
+            limit: productCatalogPageSize,
+            isActive: isActive,
+            deduplicate: deduplicate,
+          ),
+      ]);
+      for (final response in pages) {
+        for (final product in response.items) {
+          products.putIfAbsent(product.id, () => product);
+        }
+      }
+    }
+    return List<ProductDto>.unmodifiable(products.values);
   }
 
   Future<ProductDetailResponse> fetchProductDetail(

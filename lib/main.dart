@@ -16,6 +16,7 @@ import 'features/auth/view/staff_shell.dart';
 import 'features/auth/viewmodel/auth_view_model.dart';
 import 'features/inventory/repository/inventory_repository.dart';
 import 'features/products/repository/products_repository.dart';
+import 'features/sales/repository/sales_repository.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -42,6 +43,10 @@ Future<void> main() async {
             apiClient: client,
             productsRepository: products,
           ),
+        ),
+        ProxyProvider2<ApiClient, ProductsRepository, SalesRepository>(
+          update: (_, client, products, _) =>
+              SalesRepository(apiClient: client, productsRepository: products),
         ),
         ChangeNotifierProvider<AuthViewModel>(
           create: (context) => AuthViewModel(

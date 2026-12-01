@@ -31,7 +31,10 @@ void main() {
           activeRequests--;
           return http.Response(
             jsonEncode({
-              'items': page == 1 ? [productJson()] : [],
+              'items': [
+                for (var index = 0; index < (page == 6 ? 1 : 100); index++)
+                  productJson(id: 'product-${(page - 1) * 100 + index + 1}'),
+              ],
               'pagination': {
                 'page': page,
                 'limit': 100,
@@ -50,9 +53,14 @@ void main() {
 
       final products = await repository.fetchProductCatalog(deduplicate: false);
 
-      expect(products.single.id, 'p1');
+      expect(products, hasLength(501));
+      expect(products.first.id, 'product-1');
+      expect(products.last.id, 'product-501');
       expect(requestedPages.toSet(), {1, 2, 3, 4, 5, 6});
-      expect(peakRequests, lessThanOrEqualTo(maxConcurrentCatalogRequests));
+      expect(
+        peakRequests,
+        lessThanOrEqualTo(maxConcurrentProductCatalogRequests),
+      );
       api.dispose();
     },
   );

@@ -9,8 +9,7 @@ import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../core/widgets/app_empty_view.dart';
 import '../../../core/widgets/app_feedback.dart';
 import '../../inventory/repository/inventory_repository.dart';
-import '../../inventory/view/movements_screen.dart';
-import '../../inventory/view/stock_adjustment_screen.dart';
+import '../../inventory/view/inventory_workspace_screen.dart';
 import '../../inventory/viewmodel/movements_view_model.dart';
 import '../../inventory/viewmodel/stock_adjustment_view_model.dart';
 import '../models/auth_user.dart';
@@ -18,6 +17,9 @@ import '../viewmodel/auth_view_model.dart';
 import '../../products/view/products_screen.dart';
 import '../../products/repository/products_repository.dart';
 import '../../products/viewmodel/products_view_model.dart';
+import '../../sales/repository/sales_repository.dart';
+import '../../sales/view/new_sale_screen.dart';
+import '../../sales/viewmodel/new_sale_view_model.dart';
 
 class StaffShell extends StatefulWidget {
   const StaffShell({super.key});
@@ -28,8 +30,11 @@ class StaffShell extends StatefulWidget {
 
 class _StaffShellState extends State<StaffShell> {
   int _selectedIndex = 0;
+  int _inventorySubviewIndex = 0;
   bool _productsBuilt = false;
+  bool _inventoryBuilt = false;
   bool _adjustmentBuilt = false;
+  bool _salesBuilt = false;
   bool _movementsBuilt = false;
   bool _confirmationOpen = false;
 
@@ -80,6 +85,10 @@ class _StaffShellState extends State<StaffShell> {
           currentUserId: context.read<AuthViewModel>().user?.id,
         ),
       ),
+      ChangeNotifierProvider<NewSaleViewModel>(
+        create: (context) =>
+            NewSaleViewModel(repository: context.read<SalesRepository>()),
+      ),
     ],
     builder: (shellContext, _) => Scaffold(
       body: SafeArea(
@@ -92,27 +101,33 @@ class _StaffShellState extends State<StaffShell> {
                     onOtherStockChanged: () => _refreshMovements(shellContext),
                   )
                 : const SizedBox.shrink(),
-            _adjustmentBuilt
-                ? StockAdjustmentScreen(
+            _inventoryBuilt
+                ? InventoryWorkspaceScreen(
+                    onSubviewSelected: (index, previouslyBuilt) =>
+                        _onInventorySubviewSelected(
+                          shellContext,
+                          index,
+                          previouslyBuilt,
+                        ),
                     onAdjustmentSaved: () {
                       _refreshProducts(shellContext);
                       unawaited(_refreshMovements(shellContext));
                     },
                   )
                 : const SizedBox.shrink(),
-            _movementsBuilt ? const MovementsScreen() : const SizedBox.shrink(),
+            _salesBuilt
+                ? NewSaleScreen(
+                    onSaleCreated: () => _refreshAfterSale(shellContext),
+                  )
+                : const SizedBox.shrink(),
             _profileView(),
           ],
         ),
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
-        onDestinationSelected: (index) => setState(() {
-          _selectedIndex = index;
-          if (index == 1) _productsBuilt = true;
-          if (index == 2) _adjustmentBuilt = true;
-          if (index == 3) _movementsBuilt = true;
-        }),
+        onDestinationSelected: (index) =>
+            _selectDestination(shellContext, index),
         destinations: const [
           NavigationDestination(
             key: Key('nav-home'),
@@ -127,16 +142,16 @@ class _StaffShellState extends State<StaffShell> {
             label: 'Products',
           ),
           NavigationDestination(
-            key: Key('nav-adjustment'),
-            icon: Icon(Icons.tune_outlined),
-            selectedIcon: Icon(Icons.tune),
-            label: 'Adjust',
+            key: Key('nav-inventory'),
+            icon: Icon(Icons.inventory_outlined),
+            selectedIcon: Icon(Icons.inventory),
+            label: 'Inventory',
           ),
           NavigationDestination(
-            key: Key('nav-ledger'),
-            icon: Icon(Icons.history_outlined),
-            selectedIcon: Icon(Icons.history),
-            label: 'Ledger',
+            key: Key('nav-sell'),
+            icon: Icon(Icons.point_of_sale_outlined),
+            selectedIcon: Icon(Icons.point_of_sale),
+            label: 'Sell',
           ),
           NavigationDestination(
             key: Key('nav-profile'),
@@ -149,6 +164,74 @@ class _StaffShellState extends State<StaffShell> {
     ),
   );
 
+  void _selectDestination(BuildContext shellContext, int index) {
+    final wasBuilt = switch (index) {
+      1 => _productsBuilt,
+      2 => _inventoryBuilt,
+      3 => _salesBuilt,
+      _ => false,
+    };
+
+    setState(() {
+      _selectedIndex = index;
+      if (index == 1) _productsBuilt = true;
+      if (index == 2) {
+        _inventoryBuilt = true;
+        _adjustmentBuilt = true;
+      }
+      if (index == 3) _salesBuilt = true;
+    });
+
+    // These tabs stay mounted in the IndexedStack after first use. Refresh
+    // their catalogs when users return so new products and status changes are
+    // reflected in every product picker.
+    if (!wasBuilt) return;
+    switch (index) {
+      case 1:
+        unawaited(shellContext.read<ProductsViewModel>().refresh());
+      case 2:
+        _refreshInventorySubview(shellContext, _inventorySubviewIndex);
+      case 3:
+        unawaited(
+          shellContext.read<NewSaleViewModel>().loadProducts(
+            deduplicate: false,
+          ),
+        );
+    }
+  }
+
+  void _onInventorySubviewSelected(
+    BuildContext shellContext,
+    int index,
+    bool previouslyBuilt,
+  ) {
+    setState(() {
+      _inventorySubviewIndex = index;
+      if (index == 0) {
+        _adjustmentBuilt = true;
+      } else {
+        _movementsBuilt = true;
+      }
+    });
+    if (previouslyBuilt) _refreshInventorySubview(shellContext, index);
+  }
+
+  void _refreshInventorySubview(BuildContext shellContext, int index) {
+    if (index == 0) {
+      unawaited(
+        shellContext.read<StockAdjustmentViewModel>().loadProducts(
+          deduplicate: false,
+        ),
+      );
+    } else {
+      unawaited(
+        shellContext.read<MovementsViewModel>().loadProducts(
+          deduplicate: false,
+        ),
+      );
+    }
+  }
+
   void _refreshProducts(BuildContext shellContext) {
     if (_productsBuilt) {
       unawaited(shellContext.read<ProductsViewModel>().refresh());
@@ -159,6 +242,24 @@ class _StaffShellState extends State<StaffShell> {
     if (_movementsBuilt) {
       await shellContext.read<MovementsViewModel>().refresh();
     }
+  }
+
+  Future<void> _refreshAfterSale(BuildContext shellContext) async {
+    final refreshes = <Future<void>>[];
+    if (_productsBuilt) {
+      refreshes.add(shellContext.read<ProductsViewModel>().refresh());
+    }
+    if (_adjustmentBuilt) {
+      refreshes.add(
+        shellContext.read<StockAdjustmentViewModel>().loadProducts(
+          deduplicate: false,
+        ),
+      );
+    }
+    if (_movementsBuilt) {
+      refreshes.add(shellContext.read<MovementsViewModel>().refresh());
+    }
+    await Future.wait(refreshes);
   }
 
   Widget _homeView() => ListView(

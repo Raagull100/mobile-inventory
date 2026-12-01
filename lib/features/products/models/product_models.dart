@@ -40,6 +40,23 @@ class ProductDto {
   final bool isActive, isLowStock;
   final DateTime createdAt, updatedAt;
 
+  ProductDto withStock({required int currentStock, required bool isLowStock}) =>
+      ProductDto(
+        id: id,
+        name: name,
+        sku: sku,
+        description: description,
+        categoryId: categoryId,
+        categoryName: categoryName,
+        sellingPrice: sellingPrice,
+        currentStock: currentStock,
+        minimumStock: minimumStock,
+        isActive: isActive,
+        isLowStock: isLowStock,
+        createdAt: createdAt,
+        updatedAt: updatedAt,
+      );
+
   factory ProductDto.fromJson(Object? value) {
     final json = _object(value, 'product');
     return ProductDto(

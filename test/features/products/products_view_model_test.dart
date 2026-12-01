@@ -11,6 +11,12 @@ import 'package:mobile_inventory/features/products/viewmodel/products_view_model
 class _FakeRepository implements ProductsRepository {
   @override
   ApiClient get apiClient => throw UnimplementedError();
+
+  @override
+  Future<List<ProductDto>> fetchCatalog({
+    bool? isActive,
+    bool deduplicate = true,
+  }) async => const [];
   final requests =
       <
         ({

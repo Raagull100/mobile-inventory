@@ -4,9 +4,6 @@ import '../../products/models/product_models.dart';
 import '../../products/repository/products_repository.dart';
 import '../models/inventory_models.dart';
 
-const maxConcurrentCatalogRequests = 4;
-const inventoryCatalogPageSize = 100;
-
 class InventoryRepository {
   const InventoryRepository({
     required this.apiClient,
@@ -42,47 +39,8 @@ class InventoryRepository {
     return PaginatedMovementsResponse.fromJson(response);
   }
 
-  Future<List<ProductDto>> fetchProductCatalog({
-    bool deduplicate = true,
-  }) async {
-    final firstPage = await productsRepository.fetchProducts(
-      page: 1,
-      limit: inventoryCatalogPageSize,
-      deduplicate: deduplicate,
-    );
-    final productsById = <String, ProductDto>{
-      for (final product in firstPage.items) product.id: product,
-    };
-    if (firstPage.pagination.totalPages <= 1) {
-      return List<ProductDto>.unmodifiable(productsById.values);
-    }
-
-    final totalPages = firstPage.pagination.totalPages;
-    for (
-      var start = 2;
-      start <= totalPages;
-      start += maxConcurrentCatalogRequests
-    ) {
-      final end = (start + maxConcurrentCatalogRequests - 1).clamp(
-        start,
-        totalPages,
-      );
-      final pages = await Future.wait([
-        for (var page = start; page <= end; page++)
-          productsRepository.fetchProducts(
-            page: page,
-            limit: inventoryCatalogPageSize,
-            deduplicate: deduplicate,
-          ),
-      ]);
-      for (final response in pages) {
-        for (final product in response.items) {
-          productsById.putIfAbsent(product.id, () => product);
-        }
-      }
-    }
-    return List<ProductDto>.unmodifiable(productsById.values);
-  }
+  Future<List<ProductDto>> fetchProductCatalog({bool deduplicate = true}) =>
+      productsRepository.fetchCatalog(deduplicate: deduplicate);
 
   Future<AdjustStockResponse> adjustStock(AdjustStockRequest request) async {
     final response = await apiClient.postJson(

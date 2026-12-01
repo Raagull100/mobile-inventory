@@ -6,13 +6,16 @@ import '../../../core/widgets/app_empty_view.dart';
 import '../../products/models/product_models.dart';
 import '../../products/repository/products_repository.dart';
 import '../../products/view/product_detail_screen.dart';
+import '../../products/view/searchable_product_picker.dart';
 import '../../products/viewmodel/product_detail_view_model.dart';
 import '../../products/viewmodel/products_view_model.dart';
 import '../models/inventory_models.dart';
 import '../viewmodel/movements_view_model.dart';
 
 class MovementsScreen extends StatefulWidget {
-  const MovementsScreen({super.key});
+  const MovementsScreen({super.key, this.showAppBar = true});
+
+  final bool showAppBar;
 
   @override
   State<MovementsScreen> createState() => _MovementsScreenState();
@@ -33,7 +36,9 @@ class _MovementsScreenState extends State<MovementsScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Movement ledger')),
+    appBar: widget.showAppBar
+        ? AppBar(title: const Text('Movement ledger'))
+        : null,
     body: RefreshIndicator(
       onRefresh: context.read<MovementsViewModel>().refresh,
       child: ListView(
@@ -53,140 +58,111 @@ class _MovementFilters extends StatelessWidget {
   const _MovementFilters();
 
   @override
-  Widget build(
-    BuildContext context,
-  ) => Selector<MovementsViewModel, _FilterState>(
-    selector: (_, model) => _FilterState(
-      products: model.products,
-      productId: model.productId,
-      movementType: model.movementType,
-      myOnly: model.myMovementsOnly,
-      canFilterMine: model.canFilterMyMovements,
-      productsError: model.productsError,
-      productsLoading: model.productsLoading,
-    ),
-    builder: (context, state, _) => Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (state.productsLoading) const LinearProgressIndicator(),
-        if (state.productsError != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Material(
-              color: Theme.of(context).colorScheme.errorContainer,
-              borderRadius: BorderRadius.circular(10),
-              child: ListTile(
-                dense: true,
-                title: Text(state.productsError!),
-                trailing: IconButton(
-                  tooltip: 'Retry products',
-                  onPressed: () => context
-                      .read<MovementsViewModel>()
-                      .loadProducts(deduplicate: false),
-                  icon: const Icon(Icons.refresh),
-                ),
-              ),
-            ),
-          ),
-        Wrap(
-          spacing: 12,
-          runSpacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
+  Widget build(BuildContext context) =>
+      Selector<MovementsViewModel, _FilterState>(
+        selector: (_, model) => _FilterState(
+          products: model.products,
+          productId: model.productId,
+          movementType: model.movementType,
+          myOnly: model.myMovementsOnly,
+          canFilterMine: model.canFilterMyMovements,
+          productsError: model.productsError,
+          productsLoading: model.productsLoading,
+        ),
+        builder: (context, state, _) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(
-              width: 240,
-              child: DropdownButtonFormField<String?>(
-                key: const Key('movement-product-filter'),
-                isExpanded: true,
-                menuMaxHeight: 320,
-                initialValue: state.products.any((p) => p.id == state.productId)
-                    ? state.productId
-                    : null,
-                decoration: const InputDecoration(
-                  labelText: 'Product',
-                  border: OutlineInputBorder(),
-                  isDense: true,
-                ),
-                selectedItemBuilder: (context) => [
-                  const Text('All products'),
-                  ...state.products.map(
-                    (product) => Text(
-                      '${product.name} · ${product.sku}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+            if (state.productsLoading) const LinearProgressIndicator(),
+            if (state.productsError != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Material(
+                  color: Theme.of(context).colorScheme.errorContainer,
+                  borderRadius: BorderRadius.circular(10),
+                  child: ListTile(
+                    dense: true,
+                    title: Text(state.productsError!),
+                    trailing: IconButton(
+                      tooltip: 'Retry products',
+                      onPressed: () => context
+                          .read<MovementsViewModel>()
+                          .loadProducts(deduplicate: false),
+                      icon: const Icon(Icons.refresh),
                     ),
                   ),
-                ],
-                items: [
-                  const DropdownMenuItem<String?>(
-                    value: null,
-                    child: Text('All products'),
+                ),
+              ),
+            Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                SizedBox(
+                  width: 240,
+                  child: SearchableProductPicker(
+                    products: state.products,
+                    selectedProduct: state.selectedProduct,
+                    label: 'Product',
+                    testId: 'movement-product-filter',
+                    enabled: !state.productsLoading,
+                    allowClear: true,
+                    clearLabel: 'All products',
+                    onChanged: (product) => context
+                        .read<MovementsViewModel>()
+                        .setProductFilter(product?.id),
                   ),
-                  ...state.products.map(
-                    (product) => DropdownMenuItem<String?>(
-                      value: product.id,
-                      child: Text(
-                        '${product.name} · ${product.sku}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                ),
+                SizedBox(
+                  width: 210,
+                  child: DropdownButtonFormField<MovementType?>(
+                    key: const Key('movement-type-filter'),
+                    isExpanded: true,
+                    initialValue: state.movementType,
+                    decoration: const InputDecoration(
+                      labelText: 'Movement type',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    items: [
+                      const DropdownMenuItem<MovementType?>(
+                        value: null,
+                        child: Text('All types'),
                       ),
-                    ),
+                      ...MovementType.values.map(
+                        (type) => DropdownMenuItem<MovementType?>(
+                          value: type,
+                          child: Text(type.label),
+                        ),
+                      ),
+                    ],
+                    onChanged: context
+                        .read<MovementsViewModel>()
+                        .setMovementTypeFilter,
                   ),
-                ],
-                onChanged: context.read<MovementsViewModel>().setProductFilter,
-              ),
-            ),
-            SizedBox(
-              width: 210,
-              child: DropdownButtonFormField<MovementType?>(
-                key: const Key('movement-type-filter'),
-                isExpanded: true,
-                initialValue: state.movementType,
-                decoration: const InputDecoration(
-                  labelText: 'Movement type',
-                  border: OutlineInputBorder(),
-                  isDense: true,
                 ),
-                items: [
-                  const DropdownMenuItem<MovementType?>(
-                    value: null,
-                    child: Text('All types'),
+                if (state.canFilterMine)
+                  FilterChip(
+                    key: const Key('movement-my-only-filter'),
+                    label: const Text('My movements'),
+                    selected: state.myOnly,
+                    onSelected: context
+                        .read<MovementsViewModel>()
+                        .setMyMovementsOnly,
                   ),
-                  ...MovementType.values.map(
-                    (type) => DropdownMenuItem<MovementType?>(
-                      value: type,
-                      child: Text(type.label),
-                    ),
+                if (state.productId != null ||
+                    state.movementType != null ||
+                    state.myOnly)
+                  TextButton.icon(
+                    key: const Key('movement-clear-filters'),
+                    onPressed: context.read<MovementsViewModel>().clearFilters,
+                    icon: const Icon(Icons.clear),
+                    label: const Text('Clear filters'),
                   ),
-                ],
-                onChanged: context
-                    .read<MovementsViewModel>()
-                    .setMovementTypeFilter,
-              ),
+              ],
             ),
-            if (state.canFilterMine)
-              FilterChip(
-                key: const Key('movement-my-only-filter'),
-                label: const Text('My movements'),
-                selected: state.myOnly,
-                onSelected: context
-                    .read<MovementsViewModel>()
-                    .setMyMovementsOnly,
-              ),
-            if (state.productId != null ||
-                state.movementType != null ||
-                state.myOnly)
-              TextButton.icon(
-                key: const Key('movement-clear-filters'),
-                onPressed: context.read<MovementsViewModel>().clearFilters,
-                icon: const Icon(Icons.clear),
-                label: const Text('Clear filters'),
-              ),
           ],
         ),
-      ],
-    ),
-  );
+      );
 }
 
 class _FilterState {
@@ -204,6 +180,13 @@ class _FilterState {
   final MovementType? movementType;
   final bool myOnly, canFilterMine, productsLoading;
   final String? productsError;
+
+  ProductDto? get selectedProduct {
+    for (final product in products) {
+      if (product.id == productId) return product;
+    }
+    return null;
+  }
 
   @override
   bool operator ==(Object other) =>

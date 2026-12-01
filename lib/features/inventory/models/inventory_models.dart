@@ -222,22 +222,3 @@ int? currentStockFromError(ApiError error) {
   }
   return value.toInt();
 }
-
-extension ProductDtoStockUpdate on ProductDto {
-  ProductDto withStock({required int currentStock, required bool isLowStock}) =>
-      ProductDto(
-        id: id,
-        name: name,
-        sku: sku,
-        description: description,
-        categoryId: categoryId,
-        categoryName: categoryName,
-        sellingPrice: sellingPrice,
-        currentStock: currentStock,
-        minimumStock: minimumStock,
-        isActive: isActive,
-        isLowStock: isLowStock,
-        createdAt: createdAt,
-        updatedAt: updatedAt,
-      );
-}

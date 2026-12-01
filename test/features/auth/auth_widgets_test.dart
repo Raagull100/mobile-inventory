@@ -14,6 +14,7 @@ import 'package:mobile_inventory/features/auth/view/login_screen.dart';
 import 'package:mobile_inventory/features/auth/view/staff_shell.dart';
 import 'package:mobile_inventory/features/auth/viewmodel/auth_view_model.dart';
 import 'package:mobile_inventory/features/products/repository/products_repository.dart';
+import 'package:mobile_inventory/features/inventory/repository/inventory_repository.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -184,6 +185,12 @@ void main() {
           Provider<ProductsRepository>(
             create: (_) => ProductsRepository(apiClient: api),
           ),
+          ProxyProvider<ProductsRepository, InventoryRepository>(
+            update: (_, products, _) => InventoryRepository(
+              apiClient: api,
+              productsRepository: products,
+            ),
+          ),
         ],
         child: MaterialApp(
           theme: AppTheme.light,
@@ -193,6 +200,7 @@ void main() {
       ),
     );
     expect(find.text('Taylor'), findsOneWidget);
+    expect(find.byType(NavigationDestination), findsNWidgets(5));
     expect(productRequests, isEmpty, reason: 'Home should not fetch products.');
     await tester.tap(find.byKey(const Key('nav-profile')));
     await tester.pumpAndSettle();
@@ -209,6 +217,25 @@ void main() {
     await tester.tap(find.byKey(const Key('nav-products')));
     await tester.pumpAndSettle();
     expect(productRequests, containsAll(['/products', '/categories']));
+    await tester.tap(find.byKey(const Key('nav-inventory')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('inventory-tab-ledger')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('movement-product-filter')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('inventory-tab-adjustment')));
+    await tester.pumpAndSettle();
+    final productCallsAfterOpeningAdjustment = productRequests
+        .where((path) => path == '/products')
+        .length;
+    await tester.tap(find.byKey(const Key('nav-home')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('nav-inventory')));
+    await tester.pumpAndSettle();
+    expect(
+      productRequests.where((path) => path == '/products').length,
+      productCallsAfterOpeningAdjustment + 1,
+      reason: 'Returning to Adjust should refresh its product picker catalog.',
+    );
     auth.dispose();
     api.dispose();
     theme.dispose();
