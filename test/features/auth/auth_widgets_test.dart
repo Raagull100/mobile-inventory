@@ -13,6 +13,7 @@ import 'package:mobile_inventory/features/auth/repository/auth_repository.dart';
 import 'package:mobile_inventory/features/auth/view/login_screen.dart';
 import 'package:mobile_inventory/features/auth/view/staff_shell.dart';
 import 'package:mobile_inventory/features/auth/viewmodel/auth_view_model.dart';
+import 'package:mobile_inventory/features/products/repository/products_repository.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -139,22 +140,33 @@ void main() {
     SharedPreferences.setMockInitialValues({'inventory_theme': 'dark'});
     final preferences = await SharedPreferences.getInstance();
     final tokens = MemoryTokenStore('valid-token');
+    final productRequests = <String>[];
     final api = ApiClient(
       baseUri: Uri.parse('http://localhost:4000'),
       tokenStore: tokens,
-      client: MockClient(
-        (_) async => http.Response(
-          jsonEncode({
-            'user': {
-              'id': 'u1',
-              'name': 'Taylor',
-              'email': 'staff@example.test',
-              'role': 'STAFF',
-            },
-          }),
+      client: MockClient((request) async {
+        if (request.url.path == '/auth/me') {
+          return http.Response(
+            jsonEncode({
+              'user': {
+                'id': 'u1',
+                'name': 'Taylor',
+                'email': 'staff@example.test',
+                'role': 'STAFF',
+              },
+            }),
+            200,
+          );
+        }
+        productRequests.add(request.url.path);
+        if (request.url.path == '/categories') {
+          return http.Response('{"categories":[]}', 200);
+        }
+        return http.Response(
+          '{"items":[],"pagination":{"page":1,"limit":10,"total":0,"totalPages":1}}',
           200,
-        ),
-      ),
+        );
+      }),
     );
     final auth = AuthViewModel(
       repository: AuthRepository(apiClient: api, tokenStore: tokens),
@@ -169,6 +181,9 @@ void main() {
         providers: [
           ChangeNotifierProvider<AuthViewModel>.value(value: auth),
           ChangeNotifierProvider<ThemeViewModel>.value(value: theme),
+          Provider<ProductsRepository>(
+            create: (_) => ProductsRepository(apiClient: api),
+          ),
         ],
         child: MaterialApp(
           theme: AppTheme.light,
@@ -178,6 +193,7 @@ void main() {
       ),
     );
     expect(find.text('Taylor'), findsOneWidget);
+    expect(productRequests, isEmpty, reason: 'Home should not fetch products.');
     await tester.tap(find.byKey(const Key('nav-profile')));
     await tester.pumpAndSettle();
     expect(
@@ -190,6 +206,9 @@ void main() {
     await tester.tap(find.byKey(const Key('profile-theme-toggle')));
     await tester.pumpAndSettle();
     expect(theme.mode, AppThemeMode.light);
+    await tester.tap(find.byKey(const Key('nav-products')));
+    await tester.pumpAndSettle();
+    expect(productRequests, containsAll(['/products', '/categories']));
     auth.dispose();
     api.dispose();
     theme.dispose();
@@ -230,6 +249,9 @@ void main() {
         providers: [
           ChangeNotifierProvider<AuthViewModel>.value(value: auth),
           ChangeNotifierProvider<ThemeViewModel>.value(value: theme),
+          Provider<ProductsRepository>(
+            create: (_) => ProductsRepository(apiClient: api),
+          ),
         ],
         child: MaterialApp(home: const StaffShell()),
       ),

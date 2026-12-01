@@ -8,6 +8,9 @@ import '../../../core/widgets/app_empty_view.dart';
 import '../../../core/widgets/app_feedback.dart';
 import '../models/auth_user.dart';
 import '../viewmodel/auth_view_model.dart';
+import '../../products/view/products_screen.dart';
+import '../../products/repository/products_repository.dart';
+import '../../products/viewmodel/products_view_model.dart';
 
 class StaffShell extends StatefulWidget {
   const StaffShell({super.key});
@@ -18,6 +21,7 @@ class StaffShell extends StatefulWidget {
 
 class _StaffShellState extends State<StaffShell> {
   int _selectedIndex = 0;
+  bool _productsBuilt = false;
   bool _confirmationOpen = false;
 
   Future<void> _signOut() async {
@@ -50,32 +54,52 @@ class _StaffShellState extends State<StaffShell> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: IndexedStack(
-        index: _selectedIndex,
-        children: [_homeView(), _profileView()],
-      ),
-    ),
-    bottomNavigationBar: NavigationBar(
-      selectedIndex: _selectedIndex,
-      onDestinationSelected: (index) => setState(() => _selectedIndex = index),
-      destinations: const [
-        NavigationDestination(
-          key: Key('nav-home'),
-          icon: Icon(Icons.home_outlined),
-          selectedIcon: Icon(Icons.home),
-          label: 'Home',
+  Widget build(BuildContext context) =>
+      ChangeNotifierProvider<ProductsViewModel>(
+        create: (context) =>
+            ProductsViewModel(repository: context.read<ProductsRepository>()),
+        child: Scaffold(
+          body: SafeArea(
+            child: IndexedStack(
+              index: _selectedIndex,
+              children: [
+                _homeView(),
+                _productsBuilt
+                    ? const ProductsScreen()
+                    : const SizedBox.shrink(),
+                _profileView(),
+              ],
+            ),
+          ),
+          bottomNavigationBar: NavigationBar(
+            selectedIndex: _selectedIndex,
+            onDestinationSelected: (index) => setState(() {
+              _selectedIndex = index;
+              if (index == 1) _productsBuilt = true;
+            }),
+            destinations: const [
+              NavigationDestination(
+                key: Key('nav-home'),
+                icon: Icon(Icons.home_outlined),
+                selectedIcon: Icon(Icons.home),
+                label: 'Home',
+              ),
+              NavigationDestination(
+                key: Key('nav-products'),
+                icon: Icon(Icons.inventory_2_outlined),
+                selectedIcon: Icon(Icons.inventory_2),
+                label: 'Products',
+              ),
+              NavigationDestination(
+                key: Key('nav-profile'),
+                icon: Icon(Icons.person_outline),
+                selectedIcon: Icon(Icons.person),
+                label: 'Profile',
+              ),
+            ],
+          ),
         ),
-        NavigationDestination(
-          key: Key('nav-profile'),
-          icon: Icon(Icons.person_outline),
-          selectedIcon: Icon(Icons.person),
-          label: 'Profile',
-        ),
-      ],
-    ),
-  );
+      );
 
   Widget _homeView() => ListView(
     padding: const EdgeInsets.all(20),
@@ -99,7 +123,7 @@ class _StaffShellState extends State<StaffShell> {
       const AppEmptyView(
         icon: Icons.phone_android,
         message:
-            'Your account is connected. Inventory and sales screens will appear here as they are added.',
+            'Your account is connected. Browse products from the Products tab.',
       ),
     ],
   );

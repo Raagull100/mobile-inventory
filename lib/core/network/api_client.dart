@@ -2,32 +2,12 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../storage/token_store.dart';
 import 'api_error.dart';
 
 typedef UnauthorizedHandler = Future<void> Function(String? failedToken);
-
-Uri defaultApiBaseUri() {
-  const configured = String.fromEnvironment('API_BASE_URL');
-  if (configured.isNotEmpty) {
-    final uri = Uri.parse(configured);
-    if (kReleaseMode && (uri.scheme != 'https' || uri.host.isEmpty)) {
-      throw StateError('API_BASE_URL must be an HTTPS URL for release builds.');
-    }
-    return uri;
-  }
-  if (kReleaseMode) {
-    throw StateError(
-      'Set API_BASE_URL to an HTTPS backend URL for release builds.',
-    );
-  }
-  if (kIsWeb) return Uri.parse('http://localhost:4000');
-  if (Platform.isAndroid) return Uri.parse('http://10.0.2.2:4000');
-  return Uri.parse('http://localhost:4000');
-}
 
 class ApiClient {
   ApiClient({

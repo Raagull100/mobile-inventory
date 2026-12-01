@@ -1,6 +1,6 @@
 # Inventory Control Mobile App
 
-Flutter staff/admin client for the Inventory Control backend. The current slice implements login, session restoration, logout, the persisted dark/light theme, and Home/Profile navigation. Product, inventory, and sales screens are future slices.
+Flutter staff/admin client for the Inventory Control backend. Implemented flows include login and session restoration, logout, persisted dark/light themes, Home/Profile navigation, and product browsing with search, filters, pagination, product details, and recent stock movements. Inventory adjustments and sales screens are future slices.
 
 ## Requirements
 
@@ -34,6 +34,7 @@ flutter build apk --dart-define=API_BASE_URL=https://inventory-api.example.com
 - `lib/core/theme`: solid dark/light Material themes and persisted theme view model.
 - `lib/core/widgets`: shared loader, error, and empty states.
 - `lib/features/auth`: user models, API repository, session/login view model, login screen, and authenticated shell.
+- `lib/features/products`: category/product models, API repository, debounced search/filter/pagination state, product list, and read-only product detail.
 
 JWTs are stored with `flutter_secure_storage`; the theme preference is stored with `shared_preferences`. The API client does not cache completed GET responses. Clearing deduplication references on logout does not pretend to cancel requests already sent; auth epochs and atomic token matching prevent stale responses from replacing or clearing a newer session.
 
@@ -45,4 +46,4 @@ flutter analyze
 flutter test
 ```
 
-The tests cover API headers/errors/deduplication, auth hydration and login flows, stale-token handling, theme persistence, and login/shell widgets.
+The tests cover API headers/errors/deduplication, auth hydration and login flows, stale-token handling, theme persistence, product repository/view-model behavior, and login/product/shell widgets.
