@@ -14,6 +14,7 @@ import 'features/auth/repository/auth_repository.dart';
 import 'features/auth/view/login_screen.dart';
 import 'features/auth/view/staff_shell.dart';
 import 'features/auth/viewmodel/auth_view_model.dart';
+import 'features/inventory/repository/inventory_repository.dart';
 import 'features/products/repository/products_repository.dart';
 
 Future<void> main() async {
@@ -35,6 +36,12 @@ Future<void> main() async {
         ),
         ProxyProvider<ApiClient, ProductsRepository>(
           update: (_, client, _) => ProductsRepository(apiClient: client),
+        ),
+        ProxyProvider2<ApiClient, ProductsRepository, InventoryRepository>(
+          update: (_, client, products, _) => InventoryRepository(
+            apiClient: client,
+            productsRepository: products,
+          ),
         ),
         ChangeNotifierProvider<AuthViewModel>(
           create: (context) => AuthViewModel(
@@ -102,10 +109,10 @@ class _AuthNavigationListenerState extends State<_AuthNavigationListener> {
 
     if (currentStatus == AuthStatus.signedOut &&
         previousStatus != AuthStatus.initializing) {
-      Get.offAll<void>(() => const LoginScreen());
-    } else if (currentStatus == AuthStatus.signedIn &&
-        previousStatus == AuthStatus.signedOut) {
-      Get.offAll<void>(() => const StaffShell());
+      // Keep _AuthGate as the root route. It renders LoginScreen or
+      // StaffShell from auth state; only discard protected routes pushed on
+      // top of it (for example product details after a token expires).
+      Get.until((route) => route.isFirst);
     }
   }
 

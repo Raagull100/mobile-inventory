@@ -10,7 +10,9 @@ import '../viewmodel/products_view_model.dart';
 import 'product_detail_screen.dart';
 
 class ProductsScreen extends StatefulWidget {
-  const ProductsScreen({super.key});
+  const ProductsScreen({super.key, this.onOtherStockChanged});
+
+  final Future<void> Function()? onOtherStockChanged;
 
   @override
   State<ProductsScreen> createState() => _ProductsScreenState();
@@ -50,13 +52,19 @@ class _ProductsScreenState extends State<ProductsScreen> {
   );
 
   Future<void> _openProduct(ProductDto product) async {
+    final productsViewModel = context.read<ProductsViewModel>();
     await Get.to<void>(
       () => ChangeNotifierProvider(
         create: (context) => ProductDetailViewModel(
           repository: context.read<ProductsRepository>(),
           productId: product.id,
         )..load(),
-        child: const ProductDetailScreen(),
+        child: ProductDetailScreen(
+          onProductsChanged: () async {
+            await productsViewModel.refresh();
+            await widget.onOtherStockChanged?.call();
+          },
+        ),
       ),
     );
   }

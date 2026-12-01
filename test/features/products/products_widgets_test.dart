@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mobile_inventory/core/network/api_client.dart';
+import 'package:mobile_inventory/features/inventory/repository/inventory_repository.dart';
 import 'package:mobile_inventory/features/products/repository/products_repository.dart';
 import 'package:mobile_inventory/features/products/view/products_screen.dart';
 import 'package:mobile_inventory/features/products/viewmodel/products_view_model.dart';
@@ -18,6 +19,7 @@ Map<String, Object?> _product({
   String name = 'Desk Lamp',
   String sku = 'LAMP-1',
   bool isActive = true,
+  int currentStock = 3,
 }) => {
   'id': id,
   'name': name,
@@ -26,7 +28,7 @@ Map<String, Object?> _product({
   'categoryId': 'c1',
   'categoryName': 'Office',
   'sellingPrice': '34.90',
-  'currentStock': 3,
+  'currentStock': currentStock,
   'minimumStock': 5,
   'isActive': isActive,
   'isLowStock': true,
@@ -65,7 +67,13 @@ void main() {
         create: (_) => ProductsViewModel(repository: repository),
         child: Provider<ProductsRepository>.value(
           value: repository,
-          child: const GetMaterialApp(home: ProductsScreen()),
+          child: Provider<InventoryRepository>.value(
+            value: InventoryRepository(
+              apiClient: api,
+              productsRepository: repository,
+            ),
+            child: const GetMaterialApp(home: ProductsScreen()),
+          ),
         ),
       ),
     );
@@ -83,6 +91,7 @@ void main() {
     tester,
   ) async {
     final requestedPages = <String>[];
+    var currentStock = 3;
     final api = ApiClient(
       baseUri: Uri.parse('http://localhost:4000'),
       tokenStore: MemoryTokenStore('token'),
@@ -96,7 +105,7 @@ void main() {
         if (request.url.path == '/products/p1') {
           return http.Response(
             jsonEncode({
-              'product': _product(),
+              'product': _product(currentStock: currentStock),
               'recentMovements': [
                 {
                   'id': 'm1',
@@ -114,11 +123,30 @@ void main() {
             200,
           );
         }
+        if (request.url.path == '/inventory/adjustments') {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          final quantity = body['quantity'] as int;
+          currentStock += body['type'] == 'IN' ? quantity : -quantity;
+          return http.Response(
+            jsonEncode({
+              'movement': {'id': 'm2'},
+              'product': {
+                'id': 'p1',
+                'name': 'Desk Lamp',
+                'sku': 'LAMP-1',
+                'currentStock': currentStock,
+                'minimumStock': 5,
+                'isLowStock': currentStock <= 5,
+              },
+            }),
+            201,
+          );
+        }
         requestedPages.add(request.url.queryParameters['page']!);
         return http.Response(
           jsonEncode({
             'items': [
-              _product(),
+              _product(currentStock: currentStock),
               _product(id: 'p2', name: 'Old cable', isActive: false),
             ],
             'pagination': {
@@ -140,7 +168,13 @@ void main() {
         create: (_) => productsViewModel,
         child: Provider<ProductsRepository>.value(
           value: repository,
-          child: const GetMaterialApp(home: ProductsScreen()),
+          child: Provider<InventoryRepository>.value(
+            value: InventoryRepository(
+              apiClient: api,
+              productsRepository: repository,
+            ),
+            child: const GetMaterialApp(home: ProductsScreen()),
+          ),
         ),
       ),
     );
@@ -191,6 +225,32 @@ void main() {
     expect(find.text('Recent stock movements'), findsOneWidget);
     expect(find.text('ADJUSTMENT IN'), findsOneWidget);
     expect(find.textContaining('Restock'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('product-adjust-stock')));
+    await tester.pumpAndSettle();
+    expect(find.text('Adjust stock'), findsOneWidget);
+    expect(find.text('Current stock: 3'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('adjustment-quantity')), '2');
+    await tester.enterText(
+      find.byKey(const Key('adjustment-reason')),
+      'Restock shipment',
+    );
+    await tester.tap(find.byKey(const Key('adjustment-submit')));
+    await tester.pumpAndSettle();
+    expect(find.text('Current stock: 5'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    final currentStockRow = find.ancestor(
+      of: find.text('Current stock'),
+      matching: find.byType(Row),
+    );
+    expect(
+      find.descendant(of: currentStockRow, matching: find.text('5')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Stock 5 · Min 5'), findsOneWidget);
     api.dispose();
   });
 }

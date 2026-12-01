@@ -7,6 +7,8 @@ class ApiPaths {
   static const authMe = '/auth/me';
   static const categories = '/categories';
   static const products = '/products';
+  static const inventoryAdjustments = '/inventory/adjustments';
+  static const inventoryMovements = '/inventory/movements';
 
   static String productById(String id) =>
       '$products/${Uri.encodeComponent(id)}';

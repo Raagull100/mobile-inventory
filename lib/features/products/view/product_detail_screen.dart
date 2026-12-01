@@ -1,14 +1,21 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/widgets/app_empty_view.dart';
 import '../../../core/widgets/app_loader.dart';
+import '../../inventory/repository/inventory_repository.dart';
+import '../../inventory/view/stock_adjustment_screen.dart';
+import '../../inventory/viewmodel/stock_adjustment_view_model.dart';
 import '../models/product_models.dart';
 import '../viewmodel/product_detail_view_model.dart';
 
 class ProductDetailScreen extends StatelessWidget {
-  const ProductDetailScreen({super.key});
+  const ProductDetailScreen({super.key, this.onProductsChanged});
+
+  final Future<void> Function()? onProductsChanged;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -48,15 +55,39 @@ class ProductDetailScreen extends StatelessWidget {
                 message: 'Product details are unavailable.',
               );
             }
-            return _DetailContent(detail: detail);
+            return _DetailContent(
+              detail: detail,
+              onAdjustStock: () => _openAdjustment(context, detail.product.id),
+            );
           },
         ),
   );
+
+  Future<void> _openAdjustment(BuildContext context, String productId) async {
+    final repository = context.read<InventoryRepository>();
+    final detailViewModel = context.read<ProductDetailViewModel>();
+    await Get.to<void>(
+      () => ChangeNotifierProvider(
+        create: (_) => StockAdjustmentViewModel(
+          repository: repository,
+          preselectedProductId: productId,
+        ),
+        child: StockAdjustmentScreen(
+          onAdjustmentSaved: () {
+            unawaited(detailViewModel.load(deduplicate: false));
+            final refreshProducts = onProductsChanged;
+            if (refreshProducts != null) unawaited(refreshProducts());
+          },
+        ),
+      ),
+    );
+  }
 }
 
 class _DetailContent extends StatelessWidget {
-  const _DetailContent({required this.detail});
+  const _DetailContent({required this.detail, required this.onAdjustStock});
   final ProductDetailResponse detail;
+  final VoidCallback onAdjustStock;
 
   @override
   Widget build(BuildContext context) {
@@ -122,6 +153,13 @@ class _DetailContent extends StatelessWidget {
               ],
             ),
           ),
+        ),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          key: const Key('product-adjust-stock'),
+          onPressed: onAdjustStock,
+          icon: const Icon(Icons.tune),
+          label: const Text('Adjust stock'),
         ),
         const SizedBox(height: 18),
         Text(

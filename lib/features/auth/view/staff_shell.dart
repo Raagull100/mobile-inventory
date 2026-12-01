@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -6,6 +8,11 @@ import '../../../core/widgets/app_async_button.dart';
 import '../../../core/widgets/app_confirm_dialog.dart';
 import '../../../core/widgets/app_empty_view.dart';
 import '../../../core/widgets/app_feedback.dart';
+import '../../inventory/repository/inventory_repository.dart';
+import '../../inventory/view/movements_screen.dart';
+import '../../inventory/view/stock_adjustment_screen.dart';
+import '../../inventory/viewmodel/movements_view_model.dart';
+import '../../inventory/viewmodel/stock_adjustment_view_model.dart';
 import '../models/auth_user.dart';
 import '../viewmodel/auth_view_model.dart';
 import '../../products/view/products_screen.dart';
@@ -22,6 +29,8 @@ class StaffShell extends StatefulWidget {
 class _StaffShellState extends State<StaffShell> {
   int _selectedIndex = 0;
   bool _productsBuilt = false;
+  bool _adjustmentBuilt = false;
+  bool _movementsBuilt = false;
   bool _confirmationOpen = false;
 
   Future<void> _signOut() async {
@@ -54,52 +63,103 @@ class _StaffShellState extends State<StaffShell> {
   }
 
   @override
-  Widget build(BuildContext context) =>
+  Widget build(BuildContext context) => MultiProvider(
+    providers: [
       ChangeNotifierProvider<ProductsViewModel>(
         create: (context) =>
             ProductsViewModel(repository: context.read<ProductsRepository>()),
-        child: Scaffold(
-          body: SafeArea(
-            child: IndexedStack(
-              index: _selectedIndex,
-              children: [
-                _homeView(),
-                _productsBuilt
-                    ? const ProductsScreen()
-                    : const SizedBox.shrink(),
-                _profileView(),
-              ],
-            ),
-          ),
-          bottomNavigationBar: NavigationBar(
-            selectedIndex: _selectedIndex,
-            onDestinationSelected: (index) => setState(() {
-              _selectedIndex = index;
-              if (index == 1) _productsBuilt = true;
-            }),
-            destinations: const [
-              NavigationDestination(
-                key: Key('nav-home'),
-                icon: Icon(Icons.home_outlined),
-                selectedIcon: Icon(Icons.home),
-                label: 'Home',
-              ),
-              NavigationDestination(
-                key: Key('nav-products'),
-                icon: Icon(Icons.inventory_2_outlined),
-                selectedIcon: Icon(Icons.inventory_2),
-                label: 'Products',
-              ),
-              NavigationDestination(
-                key: Key('nav-profile'),
-                icon: Icon(Icons.person_outline),
-                selectedIcon: Icon(Icons.person),
-                label: 'Profile',
-              ),
-            ],
-          ),
+      ),
+      ChangeNotifierProvider<StockAdjustmentViewModel>(
+        create: (context) => StockAdjustmentViewModel(
+          repository: context.read<InventoryRepository>(),
         ),
-      );
+      ),
+      ChangeNotifierProvider<MovementsViewModel>(
+        create: (context) => MovementsViewModel(
+          repository: context.read<InventoryRepository>(),
+          currentUserId: context.read<AuthViewModel>().user?.id,
+        ),
+      ),
+    ],
+    builder: (shellContext, _) => Scaffold(
+      body: SafeArea(
+        child: IndexedStack(
+          index: _selectedIndex,
+          children: [
+            _homeView(),
+            _productsBuilt
+                ? ProductsScreen(
+                    onOtherStockChanged: () => _refreshMovements(shellContext),
+                  )
+                : const SizedBox.shrink(),
+            _adjustmentBuilt
+                ? StockAdjustmentScreen(
+                    onAdjustmentSaved: () {
+                      _refreshProducts(shellContext);
+                      unawaited(_refreshMovements(shellContext));
+                    },
+                  )
+                : const SizedBox.shrink(),
+            _movementsBuilt ? const MovementsScreen() : const SizedBox.shrink(),
+            _profileView(),
+          ],
+        ),
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _selectedIndex,
+        onDestinationSelected: (index) => setState(() {
+          _selectedIndex = index;
+          if (index == 1) _productsBuilt = true;
+          if (index == 2) _adjustmentBuilt = true;
+          if (index == 3) _movementsBuilt = true;
+        }),
+        destinations: const [
+          NavigationDestination(
+            key: Key('nav-home'),
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home),
+            label: 'Home',
+          ),
+          NavigationDestination(
+            key: Key('nav-products'),
+            icon: Icon(Icons.inventory_2_outlined),
+            selectedIcon: Icon(Icons.inventory_2),
+            label: 'Products',
+          ),
+          NavigationDestination(
+            key: Key('nav-adjustment'),
+            icon: Icon(Icons.tune_outlined),
+            selectedIcon: Icon(Icons.tune),
+            label: 'Adjust',
+          ),
+          NavigationDestination(
+            key: Key('nav-ledger'),
+            icon: Icon(Icons.history_outlined),
+            selectedIcon: Icon(Icons.history),
+            label: 'Ledger',
+          ),
+          NavigationDestination(
+            key: Key('nav-profile'),
+            icon: Icon(Icons.person_outline),
+            selectedIcon: Icon(Icons.person),
+            label: 'Profile',
+          ),
+        ],
+      ),
+    ),
+  );
+
+  void _refreshProducts(BuildContext shellContext) {
+    if (_productsBuilt) {
+      unawaited(shellContext.read<ProductsViewModel>().refresh());
+    }
+  }
+
+  Future<void> _refreshMovements(BuildContext shellContext) async {
+    if (_movementsBuilt) {
+      await shellContext.read<MovementsViewModel>().refresh();
+    }
+  }
 
   Widget _homeView() => ListView(
     padding: const EdgeInsets.all(20),
