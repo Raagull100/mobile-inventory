@@ -29,12 +29,15 @@ jobs:
           cache: true
 
       - name: Install dependencies
+        id: pub
         run: flutter pub get
 
       - name: Run Flutter analyzer
+        id: analyze
         run: flutter analyze --no-fatal-infos
 
       - name: Run Flutter unit & widget tests
+        id: tests
         run: flutter test --reporter expanded
 
       - name: Publish test summary
@@ -42,7 +45,8 @@ jobs:
         run: |
           {
             echo "### Mobile CI Summary"
-            echo "- **Analyzer**: \`flutter analyze\`"
-            echo "- **Tests**: \`flutter test --reporter expanded\`"
+            echo "- **Dependencies**: \`flutter pub get\` (\`${{ steps.pub.outcome }}\`)"
+            echo "- **Analyzer**: \`flutter analyze --no-fatal-infos\` (\`${{ steps.analyze.outcome }}\`)"
+            echo "- **Tests**: \`flutter test --reporter expanded\` (Flutter Unit & Widget Tests — \`${{ steps.tests.outcome }}\`)"
             echo "- **Trigger**: \`${{ github.event_name }}\` (\`${{ github.ref_name }}\`)"
           } >> "$GITHUB_STEP_SUMMARY"
